@@ -12,7 +12,6 @@ from app.models import (
     NUMBER,
     Category,
     Comment,
-    Container,
     Item,
     Product,
     Rental,
@@ -33,8 +32,6 @@ def seeded(db):
                  name="Admin", is_admin=True, created_at=T0)
     alice = User(card_number="222222", email="alice@student.aau.dk", study_number="20202222",
                  created_at=T0)
-    box = Container(code="BXAAAA", name="Shelf B3, box 05", description="Top shelf",
-                    created_at=T0, updated_at=T0)
     shutter = SpecField(name="Shutter", kind=CHOICE, position=1,
                         options=[SpecOption(label="Global"), SpecOption(label="Rolling")])
     fps = SpecField(name="Max frame rate", kind=NUMBER, unit="fps", position=2)
@@ -43,7 +40,7 @@ def seeded(db):
                   height_mm=29, created_at=T0, updated_at=T0)
     ace.specs = [SpecValue(field=shutter, option=shutter.options[0]),
                  SpecValue(field=fps, number=41.5)]
-    camera = Item(code="CAMAAA", product=ace, number=5, container=box,
+    camera = Item(code="CAMAAA", product=ace, number=5,
                   created_at=T0, updated_at=T0)
     cable = Item(code="CABAAA", product=Product(name="USB-C cable", created_at=T0,
                                                  updated_at=T0),
@@ -51,7 +48,7 @@ def seeded(db):
     old = Item(code="ZZZAAA", product=Product(name="Old tripod", created_at=T0, updated_at=T0),
                created_at=T0, updated_at=T0, deleted_at=T0 + timedelta(days=3))
     db.session.add_all([
-        admin, alice, box, camera, cable, old,
+        admin, alice, camera, cable, old,
         Rental(item=camera, user=alice, rented_at=T0 + timedelta(hours=1),
                returned_at=T0 + timedelta(hours=5)),
         Rental(item=old, user=alice, rented_at=T0, returned_at=T0 + timedelta(days=1),
@@ -98,12 +95,11 @@ def test_round_trip_to_another_database(app, seeded, other_app):
 
     with other_app.app_context():
         counts = import_data(json.loads(json.dumps(exported)), "replace")
-        assert counts == {"users": 2, "categories": 1, "products": 3, "containers": 1,
-                          "items": 3, "rentals": 3, "comments": 1}
+        assert counts == {"users": 2, "categories": 1, "products": 3, "items": 3,
+                          "rentals": 3, "comments": 1}
         assert without_timestamp(export_data()) == without_timestamp(exported)
         camera = _db.session.execute(_db.select(Item).filter_by(code="CAMAAA")).scalar_one()
         assert camera.display_name == "Basler ace #5"
-        assert camera.container.name == "Shelf B3, box 05"
         assert camera.open_rental.user.card_number == "222222"
         assert camera.created_at == T0
 
@@ -122,8 +118,7 @@ def test_merge_adds_and_updates_but_never_deletes(db, seeded):
     exported["products"][0]["description"] = "GigE camera"  # Basler ace is first
     exported["products"][0]["specs"]["Max frame rate"] = 60
     exported["categories"][0]["fields"][0]["options"].append("Global reset")
-    exported["items"].append({**exported["items"][1], "code": "NEWAAA", "number": 6,
-                              "container": None})
+    exported["items"].append({**exported["items"][1], "code": "NEWAAA", "number": 6})
 
     import_data(exported, "merge")
     import_data(exported, "merge")  # merging twice changes nothing more
@@ -144,11 +139,10 @@ def test_merge_adds_and_updates_but_never_deletes(db, seeded):
     (lambda d: d.update(schema_version=99), "not a rental system export"),
     (lambda d: d["items"][0].pop("number"), "missing the field 'number'"),
     (lambda d: d["rentals"][0].update(rented_at="yesterday"), "invalid date"),
-    (lambda d: d["items"][0].update(container="NOPEAA"), "unknown container: NOPEAA"),
     (lambda d: d["rentals"][0].update(user="999999"), "unknown user: 999999"),
     (lambda d: [u.update(is_admin=False) for u in d["users"]], "no admins left"),
     (lambda d: d["users"][1].update(email="admin@aau.dk"), "could not be imported"),
-    (lambda d: d["items"].append({**d["items"][1], "code": "DUPAAA", "container": None}),
+    (lambda d: d["items"].append({**d["items"][1], "code": "DUPAAA"}),
      "could not be imported"),  # same product and number as an existing item
     (lambda d: d["items"][0].update(product="Nope"), "unknown product: Nope"),
     (lambda d: d["items"][0].update(product=None), "has no product"),
@@ -282,8 +276,8 @@ def test_web_export_and_import(client, db, seeded, login):
     assert Item.query.filter_by(code="EXTRAA").first()
 
     page = upload("replace", confirm="yes")
-    assert (b"Imported 2 users, 1 category, 3 products, 1 container, 3 items, 3 rentals, "
-            b"1 note." in page.data)
+    assert (b"Imported 2 users, 1 category, 3 products, 3 items, 3 rentals, 1 note."
+            in page.data)
     assert Item.query.filter_by(code="EXTRAA").first() is None
     # Still signed in as the same admin, even though database ids were rebuilt.
     assert client.get("/admin/").status_code == 200

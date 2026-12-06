@@ -20,7 +20,6 @@
 
 <form method="post" novalidate>
   {{ form.hidden_tag() }}
-  {{ field(form.container_id) }}
   {{ field(form.product_id) }}
   <button type="submit">Save</button>
   <a href="{{ url_for('admin.item_list') }}">Cancel</a>

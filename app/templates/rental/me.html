@@ -13,12 +13,11 @@
 {% if open_rentals %}
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Item</th><th>Goes back in</th><th>Rented</th></tr></thead>
+      <thead><tr><th>Item</th><th>Rented</th></tr></thead>
       <tbody>
         {% for rental in open_rentals %}
           <tr>
             <td><a href="{{ url_for('rental.item_page', code=rental.item.code) }}">{{ rental.item.display_name }}</a></td>
-            <td>{{ rental.item.container.name if rental.item.container else "" }}</td>
             <td>{{ rental.rented_at|localtime }}</td>
           </tr>
         {% endfor %}

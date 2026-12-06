@@ -1,7 +1,7 @@
 from flask import render_template, request
 
 from ..extensions import db
-from ..models import Container, Item, Product
+from ..models import Item, Product
 from ..services.labels import label_text, qr_svg
 from . import bp
 
@@ -13,32 +13,26 @@ def labels():
         db.select(Item).join(Item.product).where(Item.deleted_at.is_(None))
         .order_by(Product.name, Item.number)
     ).scalars().all()
-    containers = db.session.execute(
-        db.select(Container).order_by(Container.name)
-    ).scalars().all()
-    return render_template("admin/labels.html", items=items, containers=containers)
+    return render_template("admin/labels.html", items=items)
 
 
 @bp.get("/labels/print")
 def labels_print():
-    """A sheet of stickers for the items and containers chosen on /labels."""
+    """A sheet of stickers for the items chosen on /labels.
+
+    Each item gets two: one with the QR code, for the item itself, and one without,
+    for the spot where the item is kept, so it can be found again when returning it.
+    """
     item_ids = request.args.getlist("item", type=int)
-    container_ids = request.args.getlist("container", type=int)
     items = db.session.execute(
         db.select(Item)
         .join(Item.product)
         .where(Item.id.in_(item_ids), Item.deleted_at.is_(None))
         .order_by(Product.name, Item.number)
     ).scalars().all()
-    containers = db.session.execute(
-        db.select(Container).where(Container.id.in_(container_ids)).order_by(Container.name)
-    ).scalars().all()
-
-    stickers = [
-        {"qr": qr_svg(label_text(item)), "code": label_text(item), "name": item.display_name}
-        for item in items
-    ] + [
-        {"qr": qr_svg(label_text(box)), "code": label_text(box), "name": box.name}
-        for box in containers
-    ]
+    stickers = []
+    for item in items:
+        text = label_text(item)
+        stickers.append({"qr": qr_svg(text), "code": text, "name": item.display_name})
+        stickers.append({"qr": None, "code": text, "name": item.display_name})
     return render_template("admin/labels_print.html", stickers=stickers)

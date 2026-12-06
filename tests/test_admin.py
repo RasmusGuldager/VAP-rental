@@ -8,7 +8,6 @@ from app.models import (
     TEXT,
     Category,
     Comment,
-    Container,
     Item,
     Product,
     Rental,
@@ -188,20 +187,6 @@ def test_new_product_with_specs(client, db, admin, camera):
     assert Product.query.count() == 1 and Item.query.count() == 1
 
 
-def test_copies_cannot_share_a_container(client, db, admin):
-    box = Container(code="BOX001", name="B3-05")
-    db.session.add(box)
-    db.session.commit()
-    response = client.post("/admin/products/new",
-                           data={"name": "Cable", "copies": 2, "container_id": box.id})
-    assert b"Leave the container empty" in response.data
-    assert Item.query.count() == 0
-
-    client.post("/admin/products/new", data={"name": "Cable", "copies": 1,
-                                             "container_id": box.id})
-    assert Item.query.one().container == box
-
-
 def test_delete_product_only_without_items(client, db, admin):
     item = add_item(db)
     client.post(f"/admin/products/{item.product_id}/delete")
@@ -222,38 +207,14 @@ def test_admin_product_list(client, db, admin, camera):
 # Items
 
 
-def test_edit_item_container(client, db, admin):
-    item = add_item(db)
-    box = Container(code="BOX001", name="B3-05")
-    db.session.add(box)
-    db.session.commit()
-    client.post(f"/admin/items/{item.id}/edit",
-                data={"product_id": item.product_id, "container_id": box.id})
-    assert item.container == box
-    client.post(f"/admin/items/{item.id}/edit",
-                data={"product_id": item.product_id, "container_id": 0})
-    assert item.container is None
-
-
 def test_move_item_to_another_product(client, db, admin):
     add_item(db, "Tripod")
     item = add_item(db, "Basler ace")
     tripod = product(db, "Tripod")
     response = client.post(f"/admin/items/{item.id}/edit",
-                           data={"product_id": tripod.id, "container_id": 0})
+                           data={"product_id": tripod.id})
     assert response.status_code == 302
     assert item.display_name == "Tripod #2"
-
-
-def test_full_container_is_not_offered(client, db, admin):
-    box = Container(code="BOX001", name="B3-05")
-    first = add_item(db, "First", container=box)
-    second = add_item(db, "Second")
-    response = client.post(f"/admin/items/{second.id}/edit",
-                           data={"product_id": second.product_id, "container_id": box.id})
-    assert response.status_code == 200  # form shown again with an error
-    assert second.container is None
-    assert first.container == box
 
 
 def test_item_list_search_and_sort(client, db, admin):
@@ -396,21 +357,6 @@ def test_only_trashed_items_can_be_deleted_permanently(client, db, admin):
     assert Item.query.count() == 1
 
 
-# Containers
-
-
-def test_create_container_and_delete_keeps_item(client, db, admin):
-    client.post("/admin/containers/new", data={"name": "Shelf B3, box 05"})
-    box = db.session.execute(db.select(Container)).scalar_one()
-    assert re.fullmatch(f"[{ALPHABET}]{{{LENGTH}}}", box.code)
-
-    item = add_item(db, name="Basler ace", container=box)
-    client.post(f"/admin/containers/{box.id}/delete")
-    db.session.expire_all()
-    assert Container.query.count() == 0
-    assert item.container_id is None
-
-
 # Users
 
 
@@ -428,8 +374,7 @@ def test_admin_cannot_demote_self(client, db, admin):
 
 
 def test_admin_pages_render(client, db, admin):
-    box = Container(code="BOX001", name="B3-05")
-    item = add_item(db, name="Basler ace", number=5, container=box)
+    item = add_item(db, name="Basler ace", number=5)
     category = Category(name="Camera", fields=[
         SpecField(name="Shutter", kind=CHOICE, options=[SpecOption(label="Global")])])
     item.product.category = category
@@ -440,8 +385,7 @@ def test_admin_pages_render(client, db, admin):
                 f"/admin/products/{item.product_id}/edit", "/admin/categories",
                 f"/admin/categories/{category.id}/edit",
                 f"/admin/categories/{category.id}/fields/new", f"/admin/fields/{field.id}/edit",
-                "/admin/containers", "/admin/containers/new",
-                f"/admin/containers/{box.id}/edit", "/admin/users", "/admin/trash"]:
+                "/admin/labels", "/admin/users", "/admin/trash"]:
         assert client.get(url).status_code == 200, url
 
 

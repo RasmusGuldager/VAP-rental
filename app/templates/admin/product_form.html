@@ -42,10 +42,7 @@
     </div>
   </fieldset>
   {% if not product %}
-    <div class="grid-2">
-      {{ field(form.copies, inputmode="numeric") }}
-      {{ field(form.container_id) }}
-    </div>
+    {{ field(form.copies, inputmode="numeric") }}
   {% endif %}
   <button type="submit">{{ "Save" if product else "Add" }}</button>
   <a href="{{ url_for('admin.product_list') }}">Cancel</a>
@@ -55,7 +52,7 @@
   <h2 id="copies">Items</h2>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Item</th><th>Code</th><th>Container</th><th>Status</th></tr></thead>
+      <thead><tr><th>Item</th><th>Code</th><th>Status</th></tr></thead>
       <tbody>
         {% for item in product.items %}
           <tr>
@@ -67,7 +64,6 @@
               {% endif %}
             </td>
             <td><code>{{ item.code }}</code></td>
-            <td>{{ item.container.name if item.container else "" }}</td>
             <td>{{ "Rented by " ~ item.open_rental.user.display_name if item.open_rental else "Available" }}</td>
           </tr>
         {% else %}

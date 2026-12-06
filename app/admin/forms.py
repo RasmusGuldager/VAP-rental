@@ -15,7 +15,6 @@ from ..models import CHOICE, KINDS, Category, Product, SpecField, SpecOption, sl
 from ..rental.forms import RegisterForm
 from ..services.catalog import RESERVED
 
-NO_CONTAINER = 0
 NO_CATEGORY = ""
 NEW_CATEGORY = "__new__"
 
@@ -91,17 +90,6 @@ class NewProductForm(ProductForm):
         validators=[InputRequired(), NumberRange(min=1, max=100)],
         description="How many you have. Each gets its own number, code and label.",
     )
-    container_id = SelectField(
-        "Container", coerce=int, default=NO_CONTAINER,
-        filters=[lambda value: value or NO_CONTAINER],
-    )
-
-    def validate_copies(self, field):
-        if field.data and field.data > 1 and self.container_id.data != NO_CONTAINER:
-            raise ValidationError(
-                "Containers are assigned one item at a time. Leave the container empty "
-                "when adding several copies."
-            )
 
 
 class AddCopiesForm(FlaskForm):
@@ -115,10 +103,6 @@ class ItemForm(FlaskForm):
         "Product", coerce=int,
         description="Change this only to fix a mistake. The item then gets the next "
                     "number of that product, so its label must be reprinted.",
-    )
-    container_id = SelectField(
-        "Container", coerce=int, default=NO_CONTAINER,
-        filters=[lambda value: value or NO_CONTAINER],
     )
 
 
@@ -208,17 +192,6 @@ class OptionForm(FlaskForm):
     def validate_label(self, label):
         others = [o.label for o in self.field.options if o is not self.option]
         _unique(label.data, others, "an option")
-
-
-class ContainerForm(FlaskForm):
-    name = StringField(
-        "Name",
-        validators=[DataRequired(), Length(max=100)],
-        filters=[_strip],
-        description="Where to find it, e.g. Shelf B3, box 05.",
-    )
-    description = TextAreaField("Description", filters=[_blank_to_none])
-
 
 class UserForm(RegisterForm):
     card_number = StringField(

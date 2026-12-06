@@ -12,5 +12,5 @@ def require_admin():
 
 
 from . import (  # noqa: E402, F401
-    categories, containers, data, items, labels, products, rentals, routes, users,
+    categories, data, items, labels, products, rentals, routes, users,
 )

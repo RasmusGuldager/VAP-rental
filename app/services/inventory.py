@@ -7,14 +7,13 @@ from flask import Request
 from sqlalchemy import or_
 
 from ..extensions import db
-from ..models import Category, Container, Item, Product
+from ..models import Category, Item, Product
 
 # Sort key -> column. Ties are broken by name and number.
 SORTS = {
     "name": Product.name,
     "code": Item.code,
     "category": Category.name,
-    "container": Container.name,
     "length": Product.length_mm,
     "width": Product.width_mm,
     "height": Product.height_mm,
@@ -25,7 +24,6 @@ SORTS = {
 class ItemSearch:
     q: str = ""
     category: str = ""
-    container: str = ""  # "", "with" or "without"
     sort: str = "name"
     descending: bool = False
 
@@ -35,7 +33,6 @@ class ItemSearch:
         return cls(
             q=request.args.get("q", "").strip(),
             category=request.args.get("category", ""),
-            container=request.args.get("container", ""),
             sort=sort if sort in SORTS else "name",
             descending=request.args.get("dir") == "desc",
         )
@@ -45,7 +42,6 @@ class ItemSearch:
             db.select(Item)
             .join(Item.product)
             .outerjoin(Product.category)
-            .outerjoin(Item.container)
             .where(Item.deleted_at.is_(None))
         )
         if self.q:
@@ -56,15 +52,10 @@ class ItemSearch:
                     Item.code.ilike(pattern),
                     Category.name.ilike(pattern),
                     Product.description.ilike(pattern),
-                    Container.name.ilike(pattern),
                 )
             )
         if self.category:
             stmt = stmt.where(Category.name == self.category)
-        if self.container == "with":
-            stmt = stmt.where(Item.container_id.is_not(None))
-        elif self.container == "without":
-            stmt = stmt.where(Item.container_id.is_(None))
 
         column = SORTS[self.sort]
         # Empty values (e.g. unknown size) always go last.

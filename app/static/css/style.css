@@ -215,8 +215,14 @@ footer form.inline button.link {
   color: var(--pico-muted-color);
 }
 
-.next-step {
-  border-left: 4px solid var(--pico-primary);
+/* The modal after returning an item: don't scroll the page behind it. */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .status {

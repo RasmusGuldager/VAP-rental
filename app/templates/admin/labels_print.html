@@ -10,6 +10,10 @@
     :root {
       --sticker-width: 24mm;
       --qr-size: 18mm;
+      /* The label for the item's spot on the shelf: larger, so the code is easy
+         to read from a distance. */
+      --spot-width: 60mm;
+      --spot-height: 30mm;
     }
 
     @page {
@@ -33,6 +37,7 @@
     .sheet {
       display: flex;
       flex-wrap: wrap;
+      align-items: flex-start;
       gap: 2mm;
       padding: 10mm;
     }
@@ -66,6 +71,24 @@
       text-overflow: ellipsis;
     }
 
+    .spot {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      box-sizing: border-box;
+      width: var(--spot-width);
+      height: var(--spot-height);
+      padding: 2mm;
+    }
+
+    .spot .code {
+      font-size: 20pt;
+    }
+
+    .spot .name {
+      font-size: 10pt;
+    }
+
     @media print {
       .toolbar {
         display: none;
@@ -86,8 +109,8 @@
 
   <div class="sheet">
     {% for sticker in stickers %}
-      <div class="sticker">
-        {{ sticker.qr }}
+      <div class="sticker{% if not sticker.qr %} spot{% endif %}">
+        {% if sticker.qr %}{{ sticker.qr }}{% endif %}
         <div class="code">{{ sticker.code }}</div>
         <div class="name">{{ sticker.name }}</div>
       </div>

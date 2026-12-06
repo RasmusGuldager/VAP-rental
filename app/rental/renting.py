@@ -1,23 +1,22 @@
 """The scan pages for renting and returning.
 
 Both pages keep the camera running and send each scan with htmx; the server
-answers with the updated part of the page. Progress is kept in the session:
-the list of items to rent, and the item waiting for its container scan.
+answers with the updated part of the page. The list of items to rent is kept in
+the session.
 """
 
 from flask import flash, g, redirect, render_template, request, session, url_for
 
 from ..auth import login_required
 from ..extensions import db
-from ..models import Container, Item
+from ..models import Item
 from ..services.rentals import (
     RentalError,
     check_rentable,
-    open_rental_for,
     rent_items,
     return_item,
 )
-from ..services.scanning import ScanError, find_item, find_label
+from ..services.scanning import ScanError, find_item
 from . import bp
 
 
@@ -85,18 +84,13 @@ def rent_confirm():
 # Returning
 
 
-def pending_return() -> Item | None:
-    """The item that was scanned and now waits for its container scan."""
-    item_id = session.get("return_item")
-    return db.session.get(Item, item_id) if item_id is not None else None
-
-
 def render_return(message: str | None = None, category: str = "success",
                   returned: Item | None = None):
-    """The return page; ``returned`` is the item just returned, to offer a note."""
+    """The return page; ``returned`` is the item just returned, to say where it goes
+    and to offer a note."""
     template = "rental/_return.html" if request.headers.get("HX-Request") else "rental/return.html"
     still_rented = [r for r in g.user.rentals if r.returned_at is None]
-    return render_template(template, pending=pending_return(), still_rented=still_rented,
+    return render_template(template, still_rented=still_rented,
                            message=message, category=category, returned=returned)
 
 
@@ -110,40 +104,8 @@ def return_():
 @login_required
 def return_scan():
     try:
-        found = find_label(scanned_text())
-        if isinstance(found, Item):
-            return scan_item_to_return(found)
-        return scan_container(found)
+        item = find_item(scanned_text())
+        return_item(g.user, item)
     except (ScanError, RentalError) as error:
         return render_return(str(error), "error")
-
-
-def scan_item_to_return(item: Item):
-    open_rental_for(g.user, item)  # raises if it isn't this user's to return
-    if item.container is None:
-        session.pop("return_item", None)
-        return_item(g.user, item, None)
-        return render_return(f"Returned {item.display_name}.", returned=item)
-    session["return_item"] = item.id
-    return render_return()
-
-
-def scan_container(container: Container):
-    item = pending_return()
-    if item is None:
-        raise RentalError("Scan the item first, then the container it goes in.")
-    try:
-        return_item(g.user, item, container)
-    except RentalError:
-        if item.open_rental is None or item.open_rental.user_id != g.user.id:
-            session.pop("return_item", None)  # returned some other way meanwhile
-        raise
-    session.pop("return_item", None)
-    return render_return(f"Returned {item.display_name} to {container.name}.", returned=item)
-
-
-@bp.post("/return/cancel")
-@login_required
-def return_cancel():
-    session.pop("return_item", None)
-    return render_return()
+    return render_return(f"Returned {item.display_name}.", returned=item)

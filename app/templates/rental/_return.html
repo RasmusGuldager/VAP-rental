@@ -3,6 +3,20 @@
   {{ message_box(message, category) }}
 
   {% if returned %}
+    {# Opened as a modal by js/app.js. #}
+    <dialog data-show-modal aria-labelledby="returned-title">
+      <article>
+        <h1 id="returned-title">Put it back in its spot</h1>
+        <p>Put {{ returned.display_name }} in the spot marked
+          <strong><code>{{ label_text(returned) }}</code></strong>.</p>
+        <footer>
+          <form method="dialog">
+            <button autofocus>OK</button>
+          </form>
+        </footer>
+      </article>
+    </dialog>
+
     <form id="return-note" class="note-form"
           hx-post="{{ url_for('rental.comment_add', code=returned.code) }}"
           hx-target="this" hx-swap="outerHTML">
@@ -14,25 +28,12 @@
     </form>
   {% endif %}
 
-  {% if pending %}
-    <article class="next-step">
-      <p><strong>Put {{ pending.display_name }} in {{ pending.container.name }}</strong>,
-      then scan the label on the container.</p>
-      <button type="button" class="secondary"
-              hx-post="{{ url_for('rental.return_cancel') }}"
-              hx-target="#return-state" hx-swap="outerHTML">Cancel</button>
-    </article>
-  {% endif %}
-
   <h2>Still rented by you</h2>
   {% if still_rented %}
     <ul class="scan-list">
       {% for rental in still_rented %}
         <li>
-          <span>
-            {{ rental.item.display_name }}
-            {% if rental.item.container %}<small>goes in {{ rental.item.container.name }}</small>{% endif %}
-          </span>
+          <span>{{ rental.item.display_name }}</span>
         </li>
       {% endfor %}
     </ul>

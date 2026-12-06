@@ -1,13 +1,11 @@
 from datetime import UTC, datetime
 
 from flask import abort, flash, redirect, render_template, request, url_for
-from sqlalchemy import or_
-
 from ..extensions import db
-from ..models import Container, Item, Product, next_item_number
+from ..models import Item, Product, next_item_number
 from ..services.inventory import ItemSearch, categories
 from . import bp
-from .forms import NO_CONTAINER, ItemForm
+from .forms import ItemForm
 
 
 def get_item_or_404(item_id: int, in_trash: bool = False) -> Item:
@@ -15,17 +13,6 @@ def get_item_or_404(item_id: int, in_trash: bool = False) -> Item:
     if item.in_trash != in_trash:
         abort(404)
     return item
-
-
-def container_choices(item: Item | None = None) -> list[tuple[int, str]]:
-    """Empty containers, plus the one ``item`` is already in."""
-    stmt = db.select(Container).outerjoin(Container.item).order_by(Container.name)
-    if item is not None and item.container_id is not None:
-        stmt = stmt.where(or_(Item.id.is_(None), Item.id == item.id))
-    else:
-        stmt = stmt.where(Item.id.is_(None))
-    containers = db.session.execute(stmt).scalars()
-    return [(NO_CONTAINER, "No container")] + [(c.id, c.name) for c in containers]
 
 
 @bp.get("/items")
@@ -44,15 +31,11 @@ def item_edit(item_id: int):
         (p.id, p.name)
         for p in db.session.execute(db.select(Product).order_by(Product.name)).scalars()
     ]
-    form.container_id.choices = container_choices(item)
-    if request.method == "GET":
-        form.container_id.data = item.container_id or NO_CONTAINER
     if form.validate_on_submit():
         if form.product_id.data != item.product_id:
             # Moved to another product: take the next number there.
             item.number = next_item_number(db.session.connection(), form.product_id.data)
             item.product_id = form.product_id.data
-        item.container_id = form.container_id.data or None
         db.session.commit()
         db.session.refresh(item)  # load the new product for the message
         flash(f"Saved {item.display_name}.", "success")

@@ -6,10 +6,7 @@
     <ul class="scan-list">
       {% for item in basket %}
         <li>
-          <span>
-            {{ item.display_name }}
-            {% if item.container %}<small>from {{ item.container.name }}</small>{% endif %}
-          </span>
+          <span>{{ item.display_name }}</span>
           <button type="button" class="link"
                   hx-post="{{ url_for('rental.rent_remove', item_id=item.id) }}"
                   hx-target="#basket" hx-swap="outerHTML">Remove</button>

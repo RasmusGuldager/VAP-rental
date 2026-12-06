@@ -9,7 +9,6 @@ from ..services.inventory import categories, similar_products
 from ..services.specs import form_values, parse_specs, save_specs
 from . import bp
 from .forms import NEW_CATEGORY, NO_CATEGORY, AddCopiesForm, NewProductForm, ProductForm
-from .items import container_choices
 
 
 def category_choices() -> list[tuple[str, str]]:
@@ -39,10 +38,10 @@ def render_form(form: ProductForm, product: Product | None, spec_errors=None):
     )
 
 
-def add_copies(product: Product, count: int, container_id: int | None = None) -> list[Item]:
+def add_copies(product: Product, count: int) -> list[Item]:
     added = []
     for _ in range(count):
-        item = Item(code=new_code(Item), product=product, container_id=container_id)
+        item = Item(code=new_code(), product=product)
         db.session.add(item)
         db.session.flush()  # gets the next number, so the next copy sees it
         added.append(item)
@@ -85,14 +84,13 @@ def product_list():
 def product_new():
     form = NewProductForm()
     form.category.choices = category_choices()
-    form.container_id.choices = container_choices()
     spec_errors = {}
     if form.validate_on_submit():
         product = Product()
         spec_errors = save(form, product)
         if not spec_errors:
             db.session.add(product)
-            added = add_copies(product, form.copies.data, form.container_id.data or None)
+            added = add_copies(product, form.copies.data)
             db.session.commit()
             names = ", ".join(item.display_name for item in added)
             flash(f"Added {names}.", "success")

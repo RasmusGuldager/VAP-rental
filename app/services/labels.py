@@ -1,16 +1,15 @@
-"""QR codes for item and container labels."""
+"""QR codes for item labels."""
 
 import segno
 from markupsafe import Markup
 
-from ..models import Container, Item
-from .codes import CONTAINER_PREFIX, ITEM_PREFIX
+from ..models import Item
+from .codes import ITEM_PREFIX
 
 
-def label_text(thing: Item | Container) -> str:
-    """What the QR code holds, e.g. ``VAP-K7F2Q8`` or ``BOX-M4T9XC``."""
-    prefix = ITEM_PREFIX if isinstance(thing, Item) else CONTAINER_PREFIX
-    return prefix + thing.code
+def label_text(item: Item) -> str:
+    """What the QR code holds, e.g. ``VAP-K7F2Q8``."""
+    return ITEM_PREFIX + item.code
 
 
 def qr_svg(text: str) -> Markup:

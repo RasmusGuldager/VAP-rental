@@ -88,7 +88,9 @@
 
     async function scanFrame() {
       try {
-        if (!document.hidden && video.videoWidth > 0) {
+        // Don't scan while a modal is open, e.g. the one after returning an item.
+        const modalOpen = document.querySelector("dialog[open]") !== null;
+        if (!document.hidden && !modalOpen && video.videoWidth > 0) {
           canvas.width = video.videoWidth;
           canvas.height = video.videoHeight;
           context.drawImage(video, 0, 0);

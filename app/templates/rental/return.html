@@ -5,8 +5,8 @@
 
 {% block content %}
 <h1>Return items</h1>
-<p>Scan the item you are returning. If it has a container, put it in and scan the
-container's label.</p>
+<p>Scan the item you are returning, then put it back in the spot marked with the
+same code.</p>
 
 {{ scanner("scan-form") }}
 
@@ -15,7 +15,7 @@ container's label.</p>
       hx-on::after-request="this.reset()" class="code-entry">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="text" name="code" autocomplete="off" autocapitalize="characters"
-         placeholder="Or type the code" aria-label="Item or container code" required>
+         placeholder="Or type the code" aria-label="Item code" required>
   <button type="submit">Enter</button>
 </form>
 

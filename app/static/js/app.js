@@ -26,6 +26,14 @@
     show("No connection to the server. Check your network and try again.");
   });
 
+  // Dialogs marked data-show-modal open as a modal as soon as they are swapped in
+  // (or on page load), e.g. "Put it back in its spot" after returning an item.
+  htmx.onLoad((element) => {
+    element.querySelectorAll("dialog[data-show-modal]").forEach((dialog) => {
+      if (!dialog.open) dialog.showModal();
+    });
+  });
+
   document.addEventListener("htmx:afterRequest", (event) => {
     if (event.detail.successful) {
       box().hidden = true;

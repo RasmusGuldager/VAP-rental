@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from app.models import Container, Item, Product, Rental
+from app.models import Item, Product, Rental
 
 
 def test_start_page_loads(client):
@@ -43,16 +43,6 @@ def test_item_can_have_only_one_open_rental(db, make_user):
     db.session.commit()
 
     db.session.add(Rental(item=item, user=user))
-    with pytest.raises(IntegrityError):
-        db.session.commit()
-
-
-def test_container_holds_only_one_item(db):
-    box = Container(code="M4T9XC", name="Shelf B3, box 05")
-    db.session.add_all([
-        Item(code="AAAAAA", product=Product(name="A"), container=box),
-        Item(code="BBBBBB", product=Product(name="B"), container=box),
-    ])
     with pytest.raises(IntegrityError):
         db.session.commit()
 

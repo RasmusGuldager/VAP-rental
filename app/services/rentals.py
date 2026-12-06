@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from sqlalchemy.exc import IntegrityError
 
 from ..extensions import db
-from ..models import Container, Item, Rental, User
+from ..models import Item, Rental, User
 
 
 class RentalError(Exception):
@@ -51,13 +51,8 @@ def open_rental_for(user: User, item: Item) -> Rental:
     return rental
 
 
-def return_item(user: User, item: Item, container: Container | None) -> Rental:
-    """Return ``item``. If it has a container, ``container`` must be that one."""
+def return_item(user: User, item: Item) -> Rental:
     rental = open_rental_for(user, item)
-    if item.container is not None and container != item.container:
-        raise RentalError(
-            f"Wrong container. {item.display_name} belongs in {item.container.name}."
-        )
     rental.returned_at = datetime.now(UTC)
     db.session.commit()
     return rental

@@ -29,17 +29,6 @@ class User(db.Model):
         return self.name or self.email
 
 
-class Container(db.Model):
-    id: Mapped[int] = mapped_column(primary_key=True)
-    code: Mapped[str] = mapped_column(String(16), unique=True)
-    name: Mapped[str] = mapped_column(String(100))
-    description: Mapped[str | None] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
-
-    item: Mapped["Item | None"] = relationship(back_populates="container")
-
-
 class Category(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(50), unique=True)
@@ -185,17 +174,12 @@ class Item(db.Model):
     product_id: Mapped[int] = mapped_column(ForeignKey("product.id"))
     # Tells the copies of a product apart: Basler ace #1, #2, ... Assigned automatically.
     number: Mapped[int]
-    # Unique: a container holds exactly one item.
-    container_id: Mapped[int | None] = mapped_column(
-        ForeignKey("container.id", ondelete="SET NULL"), unique=True
-    )
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
     # Set while the item is in the trash.
     deleted_at: Mapped[datetime | None]
 
     product: Mapped[Product] = relationship(back_populates="items")
-    container: Mapped[Container | None] = relationship(back_populates="item")
     rentals: Mapped[list["Rental"]] = relationship(
         back_populates="item", cascade="all, delete-orphan"
     )

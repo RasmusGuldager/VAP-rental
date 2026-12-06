@@ -32,7 +32,6 @@
 
 <dl class="details">
   <dt>Label</dt><dd><code>{{ label_text(item) }}</code></dd>
-  <dt>Container</dt><dd>{{ item.container.name if item.container else "None" }}</dd>
   <dt>Product</dt>
   <dd><a href="{{ url_for('rental.product_page', product_id=item.product_id) }}">{{ item.product.name }}</a>
     ({{ item.product.active_items|length }} cop{{ "y" if item.product.active_items|length == 1 else "ies" }})</dd>

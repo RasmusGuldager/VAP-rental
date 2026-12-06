@@ -1,6 +1,6 @@
 """Export the whole database to JSON, and import it again (also on another machine).
 
-Records refer to each other by natural keys (item and container codes, user card
+Records refer to each other by natural keys (item codes, user card
 numbers, product and category names), never by database ids, so a file can be
 merged into a different database. Spec values are stored by field name, and
 choices by their label.
@@ -25,7 +25,6 @@ from ..models import (
     NUMBER,
     Category,
     Comment,
-    Container,
     Item,
     Product,
     Rental,
@@ -39,7 +38,6 @@ from .specs import Value, set_spec
 SCHEMA_VERSION = 2
 
 USER_FIELDS = ["card_number", "name", "email", "study_number", "is_admin", "created_at"]
-CONTAINER_FIELDS = ["code", "name", "description", "created_at", "updated_at"]
 SPEC_FIELD_FIELDS = ["name", "kind", "unit", "options"]
 PRODUCT_FIELDS = ["name", "description", "length_mm", "width_mm", "height_mm",
                   "created_at", "updated_at"]
@@ -76,7 +74,6 @@ def export_data() -> dict[str, Any]:
         "schema_version": SCHEMA_VERSION,
         "exported_at": datetime.now(UTC).isoformat(),
         "users": [_fields(u, USER_FIELDS) for u in _all(User, User.card_number)],
-        "containers": [_fields(c, CONTAINER_FIELDS) for c in _all(Container, Container.code)],
         "categories": [
             {
                 "name": c.name,
@@ -103,7 +100,6 @@ def export_data() -> dict[str, Any]:
             {
                 **_fields(i, ITEM_FIELDS),
                 "product": i.product.name,
-                "container": i.container.code if i.container else None,
             }
             for i in _all(Item, Item.code)
         ],
@@ -133,9 +129,9 @@ def export_data() -> dict[str, Any]:
 
 
 def summary(counts: dict[str, int]) -> str:
-    """E.g. "2 users, 1 category, 3 products, 1 container, 3 items, 0 rentals, 1 note"."""
+    """E.g. "2 users, 1 category, 3 products, 3 items, 0 rentals, 1 note"."""
     names = {"users": ("user", "users"), "categories": ("category", "categories"),
-             "products": ("product", "products"), "containers": ("container", "containers"),
+             "products": ("product", "products"),
              "items": ("item", "items"), "rentals": ("rental", "rentals"),
              "comments": ("note", "notes")}
     return ", ".join(f"{n} {names[kind][n != 1]}" for kind, n in counts.items())
@@ -224,7 +220,7 @@ def _spec_value(field: SpecField, value, product: str) -> Value:
 def _load(data: dict[str, Any], mode: str) -> dict[str, int]:
     if mode == "replace":
         for model in (Comment, Rental, Item, SpecValue, Product, SpecOption, SpecField,
-                      Category, Container, User):
+                      Category, User):
             db.session.execute(db.delete(model))
         # Forget the deleted objects, so new rows reusing their ids don't clash.
         db.session.expunge_all()
@@ -233,11 +229,6 @@ def _load(data: dict[str, Any], mode: str) -> dict[str, int]:
     for record in data.get("users", []):
         user = _upsert(User, "card_number", _parse(record, USER_FIELDS, "user"))
         users[user.card_number] = user
-
-    containers = {}
-    for record in data.get("containers", []):
-        container = _upsert(Container, "code", _parse(record, CONTAINER_FIELDS, "container"))
-        containers[container.code] = container
 
     def lookup(table: dict, key, what: str, model, field: str):
         if key is None:
@@ -301,12 +292,10 @@ def _load(data: dict[str, Any], mode: str) -> dict[str, int]:
 
     items = {}
     for record in data.get("items", []):
-        values = _parse(record, ITEM_FIELDS + ["product", "container"], "item")
+        values = _parse(record, ITEM_FIELDS + ["product"], "item")
         values["product"] = lookup(products, values["product"], "product", Product, "name")
         if values["product"] is None:
             raise TransferError(f"The item {values['code']} has no product.")
-        values["container"] = lookup(containers, values["container"], "container",
-                                     Container, "code")
         item = _upsert(Item, "code", values)
         items[item.code] = item
     db.session.flush()
@@ -346,7 +335,7 @@ def _load(data: dict[str, Any], mode: str) -> dict[str, int]:
         comments += 1
 
     return {"users": len(users), "categories": len(categories), "products": len(products),
-            "containers": len(containers), "items": len(items), "rentals": rentals,
+            "items": len(items), "rentals": rentals,
             "comments": comments}
 
 
@@ -354,7 +343,7 @@ def _from_version_1(data: dict[str, Any]) -> dict[str, Any]:
     """Turn a version 1 file into version 2: items with the same name (ignoring
     upper/lower case) become copies of one product, which takes over their
     category, description and size."""
-    records = [_parse(r, V1_ITEM_FIELDS + ["container"], "item")
+    records = [_parse(r, V1_ITEM_FIELDS, "item")
                for r in _list(data.get("items", []), "items")]
     # Lowest number first; its spelling of the name is kept. Missing numbers last.
     records.sort(key=lambda r: (r["number"] is None, r["number"] or 0))
@@ -388,7 +377,7 @@ def _from_version_1(data: dict[str, Any]) -> dict[str, Any]:
             used.add(number)
             items.append({
                 "code": record["code"], "product": group[0]["name"], "number": number,
-                "container": record["container"], "created_at": record["created_at"],
+                "created_at": record["created_at"],
                 "updated_at": record["updated_at"], "deleted_at": record["deleted_at"],
             })
 
