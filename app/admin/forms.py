@@ -99,10 +99,21 @@ class AddCopiesForm(FlaskForm):
 
 
 class ItemForm(FlaskForm):
+    identifier = StringField(
+        "Identifier",
+        validators=[
+            Length(max=50),
+            Regexp(r"^(?!#\d+$)", message="#1, #2, ... are given automatically. "
+                                           "Leave the field empty to use the number."),
+        ],
+        filters=[_blank_to_none],
+        description="Tells the copies of a product apart, e.g. Lab B. Leave empty to "
+                    "use the number. Not printed on the labels.",
+    )
     product_id = SelectField(
         "Product", coerce=int,
         description="Change this only to fix a mistake. The item then gets the next "
-                    "number of that product, so its label must be reprinted.",
+                    "number of that product, and its labels must be reprinted.",
     )
 
 

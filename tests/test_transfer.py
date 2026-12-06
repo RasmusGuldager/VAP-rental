@@ -166,6 +166,22 @@ def test_bad_files_change_nothing(db, seeded, change, message):
     assert len(export_data()["items"]) == len(before["items"]) + 1
 
 
+def test_identifier_round_trip_and_old_files(db, seeded):
+    camera = Item.query.filter_by(code="CAMAAA").one()
+    camera.identifier = "Lab B"
+    db.session.commit()
+    data = export_data()
+    assert [i["identifier"] for i in data["items"]] == [None, "Lab B", None]
+
+    import_data(data, "replace")
+    assert Item.query.filter_by(code="CAMAAA").one().display_name == "Basler ace Lab B"
+
+    for item in data["items"]:  # a file from before identifiers
+        del item["identifier"]
+    import_data(data, "replace")
+    assert Item.query.filter_by(code="CAMAAA").one().display_name == "Basler ace #5"
+
+
 def test_files_from_before_super_admins(db, seeded):
     """Admins then had every right, so they become super admins."""
     data = export_data()

@@ -183,6 +183,8 @@ class Item(db.Model):
     product_id: Mapped[int] = mapped_column(ForeignKey("product.id"))
     # Tells the copies of a product apart: Basler ace #1, #2, ... Assigned automatically.
     number: Mapped[int]
+    # Replaces "#<number>" when set, e.g. "Lab B". Not printed on the labels.
+    identifier: Mapped[str | None] = mapped_column(String(50))
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
     # Set while the item is in the trash.
@@ -203,8 +205,13 @@ class Item(db.Model):
     __table_args__ = (UniqueConstraint("product_id", "number"),)
 
     @property
+    def shown_identifier(self) -> str:
+        """The identifier, or the default "#<number>" if none is set."""
+        return self.identifier or f"#{self.number}"
+
+    @property
     def display_name(self) -> str:
-        return f"{self.product.name} #{self.number}"
+        return f"{self.product.name} {self.shown_identifier}"
 
     @property
     def in_trash(self) -> bool:

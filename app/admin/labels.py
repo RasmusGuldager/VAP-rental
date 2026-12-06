@@ -33,6 +33,7 @@ def labels_print():
     stickers = []
     for item in items:
         text = label_text(item)
-        stickers.append({"qr": qr_svg(text), "code": text, "name": item.display_name})
-        stickers.append({"qr": None, "code": text, "name": item.display_name})
+        # The product name only: the identifier is not printed.
+        stickers.append({"qr": qr_svg(text), "code": text, "name": item.product.name})
+        stickers.append({"qr": None, "code": text, "name": item.product.name})
     return render_template("admin/labels_print.html", stickers=stickers)

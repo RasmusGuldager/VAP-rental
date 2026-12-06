@@ -16,7 +16,8 @@ def test_qr_is_regular_version_1():
 
 def test_label_sheet(client, db, make_user, login):
     login(make_user(is_admin=True))
-    item = Item(code="K7F2Q8", product=Product(name="Basler ace"), number=5)
+    item = Item(code="K7F2Q8", product=Product(name="Basler ace"), number=5,
+                identifier="Lab B")
     trashed = Item(code="TRASH1", product=Product(name="Old"), deleted_at=datetime.now(UTC))
     db.session.add_all([item, trashed])
     db.session.commit()
@@ -27,6 +28,8 @@ def test_label_sheet(client, db, make_user, login):
     ).get_data(as_text=True)
     # Two labels for the item: one with the QR code, one without for its spot.
     assert page.count("VAP-K7F2Q8") == 2
-    assert page.count("Basler ace #5") == 2
+    # The product name, without the identifier.
+    assert page.count("Basler ace") == 2
+    assert "Lab B" not in page and "#5" not in page
     assert page.count("<svg") == 1
     assert "VAP-TRASH1" not in page

@@ -42,7 +42,7 @@ USER_FIELDS = ["card_number", "name", "email", "study_number", "is_admin", "is_s
 SPEC_FIELD_FIELDS = ["name", "kind", "unit", "options"]
 PRODUCT_FIELDS = ["name", "description", "length_mm", "width_mm", "height_mm",
                   "created_at", "updated_at"]
-ITEM_FIELDS = ["code", "number", "created_at", "updated_at", "deleted_at"]
+ITEM_FIELDS = ["code", "number", "identifier", "created_at", "updated_at", "deleted_at"]
 V1_ITEM_FIELDS = ["code", "name", "number", "category", "description", "length_mm",
                   "width_mm", "height_mm", "created_at", "updated_at", "deleted_at"]
 DATETIME_FIELDS = {"created_at", "updated_at", "deleted_at", "rented_at", "returned_at"}
@@ -300,6 +300,8 @@ def _load(data: dict[str, Any], mode: str) -> dict[str, int]:
 
     items = {}
     for record in data.get("items", []):
+        if isinstance(record, dict) and "identifier" not in record:
+            record = {**record, "identifier": None}  # a file from before identifiers
         values = _parse(record, ITEM_FIELDS + ["product"], "item")
         values["product"] = lookup(products, values["product"], "product", Product, "name")
         if values["product"] is None:

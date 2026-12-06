@@ -215,6 +215,39 @@ def test_admin_product_list(client, db, admin, camera):
 # Items
 
 
+def test_item_identifier(client, db, admin):
+    first = add_item(db, "Basler ace")
+    second = add_item(db, "Basler ace")
+    assert second.display_name == "Basler ace #2"
+
+    response = client.post(f"/admin/items/{second.id}/edit",
+                           data={"product_id": second.product_id, "identifier": " Lab B "})
+    assert response.status_code == 302
+    assert second.identifier == "Lab B"
+    assert second.display_name == "Basler ace Lab B"
+    page = client.get("/admin/items?q=lab b").get_data(as_text=True)
+    assert "Lab B" in page and "#1" not in page
+
+    # Unique among the copies of the product, ignoring case, and #N is reserved.
+    for taken in ["lab b", "#1"]:
+        page = client.post(f"/admin/items/{first.id}/edit",
+                           data={"product_id": first.product_id, "identifier": taken})
+        assert page.status_code == 200, taken
+    assert b"is already called that" in client.post(
+        f"/admin/items/{first.id}/edit",
+        data={"product_id": first.product_id, "identifier": "LAB B"}).data
+    assert b"given automatically" in client.post(
+        f"/admin/items/{first.id}/edit",
+        data={"product_id": first.product_id, "identifier": "#7"}).data
+    assert first.identifier is None
+
+    # Clearing it goes back to the number.
+    client.post(f"/admin/items/{second.id}/edit",
+                data={"product_id": second.product_id, "identifier": ""})
+    assert second.identifier is None
+    assert second.display_name == "Basler ace #2"
+
+
 def test_move_item_to_another_product(client, db, admin):
     add_item(db, "Tripod")
     item = add_item(db, "Basler ace")

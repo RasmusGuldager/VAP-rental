@@ -50,6 +50,7 @@ class ItemSearch:
                 or_(
                     Product.name.ilike(pattern),
                     Item.code.ilike(pattern),
+                    Item.identifier.ilike(pattern),
                     Category.name.ilike(pattern),
                     Product.description.ilike(pattern),
                 )

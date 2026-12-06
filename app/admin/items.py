@@ -23,6 +23,21 @@ def item_list():
     )
 
 
+def identifier_is_free(item: Item, form: ItemForm) -> bool:
+    """Whether no other copy of the chosen product is called the same (ignoring
+    case). Trashed copies count too, so restoring one never causes a clash."""
+    if form.identifier.data is None:
+        return True  # the number is unique already
+    others = db.session.execute(
+        db.select(Item).where(Item.product_id == form.product_id.data, Item.id != item.id)
+    ).scalars()
+    for other in others:
+        if other.shown_identifier.casefold() == form.identifier.data.casefold():
+            form.identifier.errors.append(f"{other.display_name} is already called that.")
+            return False
+    return True
+
+
 @bp.route("/items/<int:item_id>/edit", methods=["GET", "POST"])
 def item_edit(item_id: int):
     item = get_item_or_404(item_id)
@@ -31,7 +46,8 @@ def item_edit(item_id: int):
         (p.id, p.name)
         for p in db.session.execute(db.select(Product).order_by(Product.name)).scalars()
     ]
-    if form.validate_on_submit():
+    if form.validate_on_submit() and identifier_is_free(item, form):
+        item.identifier = form.identifier.data
         if form.product_id.data != item.product_id:
             # Moved to another product: take the next number there.
             item.number = next_item_number(db.session.connection(), form.product_id.data)

@@ -22,7 +22,7 @@
 <form method="get" class="filters"
       hx-get="{{ url_for('admin.item_list') }}" hx-target="#items" hx-select="#items"
       hx-swap="outerHTML" hx-push-url="true" hx-trigger="input changed delay:300ms, change">
-  <input type="search" name="q" value="{{ search.q }}" placeholder="Search name, code, category"
+  <input type="search" name="q" value="{{ search.q }}" placeholder="Search name, identifier, code, category"
          aria-label="Search">
   <select name="category" aria-label="Category">
     <option value="">All categories</option>
@@ -40,6 +40,7 @@
     <thead>
       <tr>
         {{ sort_header("name", "Name") }}
+        <th>Identifier</th>
         {{ sort_header("code", "Code") }}
         {{ sort_header("category", "Category") }}
         {{ sort_header("length", "L") }}
@@ -51,9 +52,10 @@
     <tbody>
       {% for item in items %}
         <tr>
-          <td><a href="{{ url_for('admin.item_edit', item_id=item.id) }}">{{ item.display_name }}</a></td>
-          <td><code>{{ item.code }}</code></td>
           {% set product = item.product %}
+          <td><a href="{{ url_for('admin.item_edit', item_id=item.id) }}">{{ product.name }}</a></td>
+          <td>{{ item.shown_identifier }}</td>
+          <td><code>{{ item.code }}</code></td>
           <td>{{ product.category.name if product.category else "" }}</td>
           <td>{{ product.length_mm if product.length_mm is not none }}</td>
           <td>{{ product.width_mm if product.width_mm is not none }}</td>
@@ -61,7 +63,7 @@
           <td>{{ "Rented by " ~ item.open_rental.user.display_name if item.open_rental else "Available" }}</td>
         </tr>
       {% else %}
-        <tr><td colspan="7">No items found.</td></tr>
+        <tr><td colspan="8">No items found.</td></tr>
       {% endfor %}
     </tbody>
   </table>
