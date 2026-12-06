@@ -18,14 +18,23 @@
           <td>{{ user.study_number }}</td>
           <td><code>{{ user.card_number }}</code></td>
           <td>{{ user.created_at|localtime("%d-%m-%Y") }}</td>
-          <td>{{ "Admin" if user.is_admin else "User" }}</td>
+          <td>{{ user.role }}</td>
           <td class="actions">
             {% if not user.is_admin %}
               {{ post_button(url_for('admin.user_promote', user_id=user.id), "Make admin",
                              confirm="Make " ~ user.display_name ~ " an admin?") }}
             {% elif user.id != g.user.id %}
+              {% if user.is_superadmin %}
+                {{ post_button(url_for('admin.user_remove_super', user_id=user.id),
+                               "Remove super admin",
+                               confirm=user.display_name ~ " stays an admin, but can no longer manage users. Continue?") }}
+              {% else %}
+                {{ post_button(url_for('admin.user_make_super', user_id=user.id),
+                               "Make super admin",
+                               confirm="Let " ~ user.display_name ~ " manage users and data?") }}
+              {% endif %}
               {{ post_button(url_for('admin.user_demote', user_id=user.id), "Remove admin",
-                             confirm="Remove admin rights from " ~ user.display_name ~ "?") }}
+                             confirm="Remove all admin rights from " ~ user.display_name ~ "?") }}
             {% endif %}
           </td>
         </tr>

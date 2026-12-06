@@ -29,7 +29,7 @@ T0 = datetime(2026, 9, 1, 8, 30, tzinfo=UTC)
 @pytest.fixture
 def seeded(db):
     admin = User(card_number="111111", email="admin@aau.dk", study_number="20001111",
-                 name="Admin", is_admin=True, created_at=T0)
+                 name="Admin", is_admin=True, is_superadmin=True, created_at=T0)
     alice = User(card_number="222222", email="alice@student.aau.dk", study_number="20202222",
                  created_at=T0)
     shutter = SpecField(name="Shutter", kind=CHOICE, position=1,
@@ -140,7 +140,8 @@ def test_merge_adds_and_updates_but_never_deletes(db, seeded):
     (lambda d: d["items"][0].pop("number"), "missing the field 'number'"),
     (lambda d: d["rentals"][0].update(rented_at="yesterday"), "invalid date"),
     (lambda d: d["rentals"][0].update(user="999999"), "unknown user: 999999"),
-    (lambda d: [u.update(is_admin=False) for u in d["users"]], "no admins left"),
+    (lambda d: [u.update(is_admin=False) for u in d["users"]], "no super admins left"),
+    (lambda d: [u.update(is_superadmin=False) for u in d["users"]], "no super admins left"),
     (lambda d: d["users"][1].update(email="admin@aau.dk"), "could not be imported"),
     (lambda d: d["items"].append({**d["items"][1], "code": "DUPAAA"}),
      "could not be imported"),  # same product and number as an existing item
@@ -163,6 +164,25 @@ def test_bad_files_change_nothing(db, seeded, change, message):
         import_data(data, "replace")
     assert Item.query.filter_by(code="EXTRAA").one()
     assert len(export_data()["items"]) == len(before["items"]) + 1
+
+
+def test_files_from_before_super_admins(db, seeded):
+    """Admins then had every right, so they become super admins."""
+    data = export_data()
+    for user in data["users"]:
+        del user["is_superadmin"]
+    data["users"][1]["is_admin"] = True
+    import_data(data, "replace")
+    roles = {u.card_number: u.role for u in User.query.all()}
+    assert roles == {"111111": "Super admin", "222222": "Super admin"}
+
+
+def test_super_admin_must_be_admin(db, seeded):
+    data = export_data()
+    data["users"][1]["is_superadmin"] = True  # not an admin
+    import_data(data, "replace")
+    alice = User.query.filter_by(card_number="222222").one()
+    assert not alice.is_admin and not alice.is_superadmin
 
 
 def test_merge_rejects_changed_field_type(db, seeded):

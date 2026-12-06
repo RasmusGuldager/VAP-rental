@@ -61,3 +61,15 @@ def admin_required(view):
         return view(*args, **kwargs)
 
     return wrapped
+
+
+def superadmin_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if g.user is None:
+            return to_sign_in()
+        if not (g.user.is_admin and g.user.is_superadmin):
+            abort(403)
+        return view(*args, **kwargs)
+
+    return wrapped

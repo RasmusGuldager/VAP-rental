@@ -18,6 +18,9 @@ class User(db.Model):
     email: Mapped[str] = mapped_column(String(254), unique=True)
     study_number: Mapped[str] = mapped_column(String(8))
     is_admin: Mapped[bool] = mapped_column(default=False)
+    # Super admins also manage users and data (export, import, backups). Only
+    # counts together with is_admin: the admin pages check is_admin first.
+    is_superadmin: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
     rentals: Mapped[list["Rental"]] = relationship(
@@ -27,6 +30,12 @@ class User(db.Model):
     @property
     def display_name(self) -> str:
         return self.name or self.email
+
+    @property
+    def role(self) -> str:
+        if self.is_admin:
+            return "Super admin" if self.is_superadmin else "Admin"
+        return "User"
 
 
 class Category(db.Model):

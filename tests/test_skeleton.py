@@ -51,7 +51,11 @@ def test_make_admin_cli(app, db, make_user):
     user = make_user(email="admin@aau.dk")
     result = app.test_cli_runner().invoke(args=["make-admin", "Admin@AAU.dk"])
     assert result.exit_code == 0, result.output
-    assert user.is_admin
+    assert user.is_admin and not user.is_superadmin
+
+    result = app.test_cli_runner().invoke(args=["make-admin", "admin@aau.dk", "--super"])
+    assert result.exit_code == 0, result.output
+    assert user.is_superadmin
 
 
 def test_make_admin_cli_unknown_email(app):
@@ -64,7 +68,7 @@ def test_delete_user_cli(app, db, make_user):
     from app.models import Comment, User
 
     runner = app.test_cli_runner()
-    admin = make_user(is_admin=True, email="admin@aau.dk")
+    admin = make_user(is_admin=True, is_superadmin=True, email="admin@aau.dk")
     user = make_user(card_number="123456", email="test@aau.dk")
     busy = make_user(email="busy@aau.dk")
     item = Item(code="K7F2Q8", product=Product(name="Basler ace"))
@@ -80,7 +84,7 @@ def test_delete_user_cli(app, db, make_user):
     result = runner.invoke(args=["delete-user", "busy@aau.dk", "--yes"])
     assert "has rentals or notes" in result.output
     result = runner.invoke(args=["delete-user", "Admin@AAU.dk", "--yes"])
-    assert "only admin" in result.output
+    assert "only super admin" in result.output
     result = runner.invoke(args=["delete-user", "nobody@aau.dk", "--yes"])
     assert "No user" in result.output
     assert db.session.get(User, admin.id) is not None

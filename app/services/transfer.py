@@ -37,7 +37,8 @@ from .specs import Value, set_spec
 
 SCHEMA_VERSION = 2
 
-USER_FIELDS = ["card_number", "name", "email", "study_number", "is_admin", "created_at"]
+USER_FIELDS = ["card_number", "name", "email", "study_number", "is_admin", "is_superadmin",
+               "created_at"]
 SPEC_FIELD_FIELDS = ["name", "kind", "unit", "options"]
 PRODUCT_FIELDS = ["name", "description", "length_mm", "width_mm", "height_mm",
                   "created_at", "updated_at"]
@@ -179,8 +180,10 @@ def import_data(data: dict[str, Any], mode: str) -> dict[str, int]:
             data = _from_version_1(data)
         counts = _load(data, mode)
         db.session.flush()
-        if not db.session.execute(db.select(User.id).filter_by(is_admin=True)).first():
-            raise TransferError("After this import there would be no admins left.")
+        if not db.session.execute(
+            db.select(User.id).filter_by(is_admin=True, is_superadmin=True)
+        ).first():
+            raise TransferError("After this import there would be no super admins left.")
         db.session.commit()
     except TransferError:
         db.session.rollback()
@@ -227,7 +230,12 @@ def _load(data: dict[str, Any], mode: str) -> dict[str, int]:
 
     users = {}
     for record in data.get("users", []):
-        user = _upsert(User, "card_number", _parse(record, USER_FIELDS, "user"))
+        if isinstance(record, dict) and "is_superadmin" not in record:
+            # A file from before super admins, when every admin had their rights.
+            record = {**record, "is_superadmin": record.get("is_admin")}
+        values = _parse(record, USER_FIELDS, "user")
+        values["is_superadmin"] = bool(values["is_superadmin"] and values["is_admin"])
+        user = _upsert(User, "card_number", values)
         users[user.card_number] = user
 
     def lookup(table: dict, key, what: str, model, field: str):

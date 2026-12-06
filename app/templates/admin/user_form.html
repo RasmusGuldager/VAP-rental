@@ -1,11 +1,11 @@
 {% extends "admin/base.html" %}
-{% from "_macros.html" import field %}
+{% from "_macros.html" import field, post_button %}
 
 {% block title %}{{ user.display_name }}{% endblock %}
 
 {% block admin_content %}
 <h1>{{ user.display_name }}</h1>
-<p>{{ "Admin" if user.is_admin else "User" }}, registered {{ user.created_at|localtime("%d-%m-%Y") }}.</p>
+<p>{{ user.role }}, registered {{ user.created_at|localtime("%d-%m-%Y") }}.</p>
 
 <form method="post" novalidate>
   {{ form.hidden_tag() }}
@@ -26,5 +26,12 @@
   </ul>
 {% else %}
   <p>Nothing.</p>
+{% endif %}
+
+{% if user.id != g.user.id %}
+  <hr>
+  {{ post_button(url_for('admin.user_delete', user_id=user.id), "Delete user",
+                 confirm="Delete " ~ user.display_name ~ "? This can't be undone.", danger=True) }}
+  <small>Only users who have never rented anything or written a note can be deleted.</small>
 {% endif %}
 {% endblock %}

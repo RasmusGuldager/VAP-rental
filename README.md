@@ -35,15 +35,17 @@ docker compose up -d --build
 The site is now running on ports 80 and 443 (port 80 redirects to HTTPS). The database
 is created on the first start.
 
-**4. Make yourself an admin**
+**4. Make yourself a super admin**
 
 Open the site, scan your AAU card and register. Then run on the server:
 
 ```
-docker compose exec flask_app flask make-admin you@student.aau.dk
+docker compose exec flask_app flask make-admin you@student.aau.dk --super
 ```
 
-After that, you can make other users admins from the admin pages.
+After that, you can make other users admins from the admin pages. Admins manage
+the equipment; super admins can also manage users (make or remove admins, delete
+users) and export, import and back up the data.
 
 ## Updating
 
@@ -76,7 +78,7 @@ Run these on the server, from the `VAP-rental` folder:
 
 | Command | What it does |
 |---|---|
-| `docker compose exec flask_app flask make-admin EMAIL` | Make a registered user an admin |
+| `docker compose exec flask_app flask make-admin EMAIL` | Make a registered user an admin (add `--super` for a super admin) |
 | `docker compose exec flask_app flask delete-user CARD_OR_EMAIL` | Delete a user (only if they have no rentals or notes) |
 | `docker compose exec flask_app flask backup` | Write a backup now |
 | `docker compose exec flask_app flask export FILE` | Write the whole database to a JSON file |

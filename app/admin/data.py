@@ -17,7 +17,7 @@ from flask import (
     url_for,
 )
 
-from ..auth import log_in, log_out
+from ..auth import log_in, log_out, superadmin_required
 from ..extensions import db
 from ..models import User
 from ..services.backup import backup_files, write_backup
@@ -30,12 +30,14 @@ def backup_dir() -> Path:
 
 
 @bp.get("/data")
+@superadmin_required
 def data():
     backups = backup_files(backup_dir()) if backup_dir().exists() else []
     return render_template("admin/data.html", backups=backups)
 
 
 @bp.get("/data/export.json")
+@superadmin_required
 def data_export():
     text = json.dumps(export_data(), indent=2, ensure_ascii=False)
     filename = f"rental-export-{datetime.now(UTC):%Y-%m-%d}.json"
@@ -44,6 +46,7 @@ def data_export():
 
 
 @bp.post("/data/import")
+@superadmin_required
 def data_import():
     mode = request.form.get("mode")
     upload = request.files.get("file")
@@ -71,12 +74,17 @@ def data_import():
                 flash("Imported. You are not an admin in the imported data, so you "
                       "have been signed out.", "success")
                 return redirect(url_for("rental.index"))
+            if not me.is_superadmin:
+                log_in(me)
+                flash("Imported. You are not a super admin in the imported data.", "success")
+                return redirect(url_for(".index"))
             log_in(me)
             flash(f"Imported {summary(counts)}.", "success")
     return redirect(url_for(".data"))
 
 
 @bp.post("/data/backups")
+@superadmin_required
 def backup_now():
     path = write_backup(backup_dir())
     flash(f"Backup {path.name} written.", "success")
@@ -84,6 +92,7 @@ def backup_now():
 
 
 @bp.get("/data/backups/<name>")
+@superadmin_required
 def backup_download(name: str):
     # Only serve files that are listed as backups; never build a path from input.
     for path in backup_files(backup_dir()) if backup_dir().exists() else []:

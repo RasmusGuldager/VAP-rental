@@ -14,6 +14,7 @@ from app.models import (
     SpecField,
     SpecOption,
     SpecValue,
+    User,
 )
 from app.services.codes import ALPHABET, LENGTH
 
@@ -21,6 +22,13 @@ from app.services.codes import ALPHABET, LENGTH
 @pytest.fixture
 def admin(client, make_user, login):
     user = make_user(is_admin=True)
+    login(user)
+    return user
+
+
+@pytest.fixture
+def superadmin(client, make_user, login):
+    user = make_user(is_admin=True, is_superadmin=True)
     login(user)
     return user
 
@@ -360,17 +368,69 @@ def test_only_trashed_items_can_be_deleted_permanently(client, db, admin):
 # Users
 
 
-def test_promote_and_demote(client, db, admin, make_user):
+def test_promote_and_demote(client, db, superadmin, make_user):
     other = make_user()
     client.post(f"/admin/users/{other.id}/promote")
-    assert other.is_admin
-    client.post(f"/admin/users/{other.id}/demote")
-    assert not other.is_admin
+    assert other.is_admin and not other.is_superadmin
+    client.post(f"/admin/users/{other.id}/make-super")
+    assert other.is_superadmin
+    client.post(f"/admin/users/{other.id}/remove-super")
+    assert other.is_admin and not other.is_superadmin
+    client.post(f"/admin/users/{other.id}/make-super")
+    client.post(f"/admin/users/{other.id}/demote")  # removes all admin rights
+    assert not other.is_admin and not other.is_superadmin
 
 
-def test_admin_cannot_demote_self(client, db, admin):
-    client.post(f"/admin/users/{admin.id}/demote")
-    assert admin.is_admin
+def test_only_admins_can_become_super_admins(client, db, superadmin, make_user):
+    other = make_user()
+    page = client.post(f"/admin/users/{other.id}/make-super", follow_redirects=True)
+    assert b"an admin first" in page.data
+    assert not other.is_superadmin
+
+
+def test_superadmin_cannot_lower_own_rights_or_delete_self(client, db, superadmin):
+    for action in ["demote", "remove-super", "delete"]:
+        client.post(f"/admin/users/{superadmin.id}/{action}")
+    assert superadmin.is_admin and superadmin.is_superadmin
+    assert db.session.get(User, superadmin.id) is not None
+
+
+def test_superadmin_deletes_user_without_history(client, db, superadmin, make_user):
+    other = make_user()
+    busy = make_user()
+    item = add_item(db)
+    db.session.add(Comment(item=item, user=busy, text="Note"))
+    db.session.commit()
+
+    client.post(f"/admin/users/{other.id}/delete")
+    assert db.session.get(User, other.id) is None
+
+    page = client.post(f"/admin/users/{busy.id}/delete", follow_redirects=True)
+    assert b"has rentals or notes" in page.data
+    assert db.session.get(User, busy.id) is not None
+
+
+def test_admin_cannot_manage_users_or_data(client, db, admin, make_user):
+    other = make_user()
+    for url in ["/admin/users", f"/admin/users/{other.id}/edit", "/admin/data",
+                "/admin/data/export.json"]:
+        assert client.get(url).status_code == 403, url
+    for url in [f"/admin/users/{other.id}/promote", f"/admin/users/{admin.id}/make-super",
+                f"/admin/users/{other.id}/delete", "/admin/data/backups", "/admin/data/import"]:
+        assert client.post(url).status_code == 403, url
+    assert not other.is_admin and not admin.is_superadmin
+    assert db.session.get(User, other.id) is not None
+
+    page = client.get("/admin/").get_data(as_text=True)
+    assert "/admin/users" not in page and "/admin/data" not in page
+
+
+def test_superadmin_sees_users_and_data(client, db, superadmin, make_user):
+    other = make_user()
+    for url in ["/admin/users", f"/admin/users/{other.id}/edit", "/admin/data"]:
+        assert client.get(url).status_code == 200, url
+    page = client.get("/admin/").get_data(as_text=True)
+    assert "/admin/users" in page and "/admin/data" in page
 
 
 def test_admin_pages_render(client, db, admin):
@@ -385,11 +445,11 @@ def test_admin_pages_render(client, db, admin):
                 f"/admin/products/{item.product_id}/edit", "/admin/categories",
                 f"/admin/categories/{category.id}/edit",
                 f"/admin/categories/{category.id}/fields/new", f"/admin/fields/{field.id}/edit",
-                "/admin/labels", "/admin/users", "/admin/trash"]:
+                "/admin/labels", "/admin/trash"]:
         assert client.get(url).status_code == 200, url
 
 
-def test_admin_changes_card_number(client, db, admin, make_user):
+def test_superadmin_changes_card_number(client, db, superadmin, make_user):
     user = make_user(card_number="111111", email="bob@aau.dk")
     data = {"card_number": "222222", "email": "Bob@AAU.dk", "study_number": "20201234",
             "name": "Bob"}
@@ -404,7 +464,7 @@ def test_admin_changes_card_number(client, db, admin, make_user):
     assert response.headers["Location"] == "/me"
 
 
-def test_edit_user_rejects_taken_card_and_email(client, db, admin, make_user):
+def test_edit_user_rejects_taken_card_and_email(client, db, superadmin, make_user):
     user = make_user()
     other = make_user(card_number="333333", email="other@aau.dk", name="Other")
     data = {"card_number": "333333", "email": user.email, "study_number": "20201234"}
