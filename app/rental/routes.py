@@ -11,8 +11,13 @@ from .forms import RegisterForm
 
 
 def safe_next(target: str | None) -> str:
-    """Only follow redirects within this site."""
-    if target and target.startswith("/") and not target.startswith("//"):
+    """Only follow redirects within this site.
+
+    Browsers drop tabs and newlines from URLs and read a backslash as a slash, so
+    "/\\t/evil.com" or "/\\evil.com" would leave the site: refuse those characters.
+    """
+    if (target and target.isprintable() and "\\" not in target
+            and target.startswith("/") and not target.startswith("//")):
         return target
     return url_for("rental.me")
 

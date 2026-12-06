@@ -87,22 +87,28 @@
     }
 
     async function scanFrame() {
-      if (!document.hidden && video.videoWidth > 0) {
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        context.drawImage(video, 0, 0);
-        const image = context.getImageData(0, 0, canvas.width, canvas.height);
-        const results = await ZXingWASM.readBarcodes(image, {
-          formats,
-          tryHarder: true,
-          maxNumberOfSymbols: 1,
-        });
-        const found = results.find((result) => result.isValid);
-        if (found) {
-          handle(found.text);
+      try {
+        if (!document.hidden && video.videoWidth > 0) {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          context.drawImage(video, 0, 0);
+          const image = context.getImageData(0, 0, canvas.width, canvas.height);
+          const results = await ZXingWASM.readBarcodes(image, {
+            formats,
+            tryHarder: true,
+            maxNumberOfSymbols: 1,
+          });
+          const found = results.find((result) => result.isValid);
+          if (found) {
+            handle(found.text);
+          }
         }
+      } catch (error) {
+        // One bad frame must not stop the scanner; try the next one.
+        console.error(error);
+      } finally {
+        setTimeout(scanFrame, SCAN_INTERVAL_MS);
       }
-      setTimeout(scanFrame, SCAN_INTERVAL_MS);
     }
 
     scanFrame();

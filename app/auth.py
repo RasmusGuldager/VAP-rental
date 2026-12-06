@@ -5,8 +5,9 @@ kept in the session cookie, and loaded into ``g.user`` on every request.
 """
 
 from functools import wraps
+from urllib.parse import urlsplit
 
-from flask import abort, g, redirect, request, session, url_for
+from flask import abort, g, make_response, redirect, request, session, url_for
 
 from .extensions import db
 from .models import User
@@ -27,11 +28,24 @@ def log_out() -> None:
     session.clear()
 
 
+def to_sign_in():
+    """Send someone who isn't signed in to the start page, and back here afterwards."""
+    if request.headers.get("HX-Request"):
+        # A plain redirect would make htmx swap the whole start page into the part
+        # of the page it updates. Load the full page instead, and come back to the
+        # page the user was on (not the htmx endpoint, which only takes POSTs).
+        page = urlsplit(request.headers.get("HX-Current-URL", "")).path or None
+        response = make_response("", 204)
+        response.headers["HX-Redirect"] = url_for("rental.index", next=page)
+        return response
+    return redirect(url_for("rental.index", next=request.path))
+
+
 def login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
         if g.user is None:
-            return redirect(url_for("rental.index", next=request.path))
+            return to_sign_in()
         return view(*args, **kwargs)
 
     return wrapped
@@ -41,7 +55,7 @@ def admin_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
         if g.user is None:
-            return redirect(url_for("rental.index", next=request.path))
+            return to_sign_in()
         if not g.user.is_admin:
             abort(403)
         return view(*args, **kwargs)

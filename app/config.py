@@ -29,6 +29,9 @@ class Config:
     SESSION_COOKIE_SAMESITE = "Lax"
     # Users stay identified on their own phone for a long time.
     PERMANENT_SESSION_LIFETIME = 60 * 60 * 24 * 180
+    # CSRF tokens otherwise expire after an hour, so a scan page left open (e.g. on
+    # a locked phone) stops working. The token is still tied to the session.
+    WTF_CSRF_TIME_LIMIT = None
 
     def __init__(self):
         self.SECRET_KEY = _secret_key()

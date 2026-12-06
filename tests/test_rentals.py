@@ -187,10 +187,19 @@ def test_known_card_signs_in_and_follows_next(client, user):
     assert response.headers["Location"] == "/rent"
 
 
-def test_next_must_stay_on_site(client, user):
-    response = client.post("/identify",
-                           data={"code": user.card_number, "next": "//evil.example"})
+@pytest.mark.parametrize("target", ["//evil.example", "/\t/evil.example",
+                                    "/\n/evil.example", "/\\evil.example",
+                                    "https://evil.example"])
+def test_next_must_stay_on_site(client, user, target):
+    response = client.post("/identify", data={"code": user.card_number, "next": target})
     assert response.headers["Location"] == "/me"
+
+
+def test_htmx_request_without_sign_in_reloads_whole_page(client):
+    response = client.post("/rent/scan", data={"code": "x"},
+                           headers={**HX, "HX-Current-URL": "https://lab.example/rent"})
+    assert response.status_code == 204
+    assert response.headers["HX-Redirect"] == "/?next=/rent"
 
 
 def test_invalid_card_number(client):
