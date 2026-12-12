@@ -27,6 +27,9 @@ class Config:
     )
     BACKUP_DIR = DATA_DIR / "backups"
     SESSION_COOKIE_SAMESITE = "Lax"
+    # The site is only served over HTTPS (Apache in front), so never send the
+    # cookie over plain HTTP.
+    SESSION_COOKIE_SECURE = True
     # Users stay identified on their own phone for a long time.
     PERMANENT_SESSION_LIFETIME = 60 * 60 * 24 * 180
     # CSRF tokens otherwise expire after an hour, so a scan page left open (e.g. on

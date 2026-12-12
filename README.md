@@ -14,28 +14,21 @@ git clone https://github.com/RasmusGuldager/VAP-rental.git
 cd VAP-rental
 ```
 
-**2. Create a certificate** (first time only)
-
-The phone camera only works over HTTPS, so the site needs a certificate. This makes a
-self-signed one in `certs/`, valid for one year:
-
-```
-./generate_cert.sh
-```
-
-If it says "permission denied", run `chmod +x generate_cert.sh` first. Phones will show
-a warning for a self-signed certificate; accept it once to continue.
-
-**3. Start the site**
+**2. Start the site**
 
 ```
 docker compose up -d --build
 ```
 
-The site is now running on ports 80 and 443 (port 80 redirects to HTTPS). The database
-is created on the first start.
+The app listens on `127.0.0.1:8081`, only reachable from the server itself. Apache
+on the server sits in front: it handles HTTPS and the certificate for
+https://rental.vap.aau.dk and forwards the traffic to that port. The database is
+created on the first start.
 
-**4. Make yourself a super admin**
+The session cookie is only sent over HTTPS, so open the site through
+https://rental.vap.aau.dk, not directly on port 8081.
+
+**3. Make yourself a super admin**
 
 Open the site, scan your AAU card and register. Then run on the server:
 

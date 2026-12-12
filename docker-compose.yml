@@ -3,6 +3,10 @@ services:
     build: .
     image: vap-rental
     restart: unless-stopped
+    # Apache on the server handles HTTPS for rental.vap.aau.dk and forwards to
+    # this port. Only reachable from the server itself.
+    ports:
+      - "127.0.0.1:8081:5000"
     volumes:
       - ./data:/app/data
 
@@ -18,14 +22,3 @@ services:
     depends_on:
       - flask_app
 
-  nginx:
-    image: nginx:alpine
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./nginx.conf:/etc/nginx/conf.d/default.conf
-      - ./certs:/etc/nginx/certs
-    depends_on:
-      - flask_app
-    restart: unless-stopped
