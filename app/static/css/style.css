@@ -321,6 +321,23 @@ article.note footer {
   margin-bottom: var(--pico-spacing);
 }
 
+/* Add items: a copies field and a button in each product row */
+form.row-copies {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+form.row-copies input {
+  width: 5rem;
+  margin: 0;
+}
+
+form.row-copies button {
+  width: auto;
+  margin: 0;
+}
+
 form.option-rename {
   display: flex;
   gap: 0.5rem;

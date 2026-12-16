@@ -6,8 +6,8 @@
 {% block admin_content %}
 <h1>{{ product.name if product else "Add product" }}</h1>
 {% if not product %}
-  <p>To add more copies of something you already have, open its product and use
-    "Add copies" instead.</p>
+  <p>To add more copies of something you already have, use
+    <a href="{{ url_for('admin.item_new') }}">Add items</a> instead.</p>
 {% endif %}
 
 <form method="post" novalidate>

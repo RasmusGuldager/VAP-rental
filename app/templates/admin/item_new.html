@@ -1,0 +1,46 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Add items{% endblock %}
+
+{% block admin_content %}
+<h1>Add items</h1>
+<p>Find the product and enter how many copies to add. Each copy gets its own number,
+  code and label.</p>
+
+<form method="get" class="filters filters-2"
+      hx-get="{{ url_for('admin.item_new') }}" hx-target="#products" hx-select="#products"
+      hx-swap="outerHTML" hx-push-url="true" hx-trigger="input changed delay:300ms">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search product name"
+         aria-label="Search product name" autofocus>
+  <noscript><button type="submit">Search</button></noscript>
+</form>
+
+<div id="products" class="table-wrap">
+  <table>
+    <thead><tr><th>Product</th><th>Category</th><th>Items</th><th>Add copies</th></tr></thead>
+    <tbody>
+      {% for product in products %}
+        <tr>
+          <td><a href="{{ url_for('admin.product_edit', product_id=product.id) }}">{{ product.name }}</a></td>
+          <td>{{ product.category.name if product.category else "" }}</td>
+          <td>{{ product.active_items|length }}</td>
+          <td>
+            <form method="post" class="row-copies" novalidate
+                  action="{{ url_for('admin.product_add_copies', product_id=product.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="back" value="items">
+              <input type="number" name="copies" value="1" min="1" max="100" inputmode="numeric"
+                     aria-label="Copies of {{ product.name }} to add">
+              <button type="submit">Add</button>
+            </form>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4">No products found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<p>Not in the list? <a href="{{ url_for('admin.product_new') }}">Create a new product</a>.</p>
+{% endblock %}

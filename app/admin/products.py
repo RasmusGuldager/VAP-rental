@@ -132,16 +132,34 @@ def product_edit(product_id: int):
     return render_form(form, product, spec_errors)
 
 
+@bp.get("/items/new")
+def item_new():
+    """Add items: more copies of an existing product, or a link to a new product."""
+    q = request.args.get("q", "").strip()
+    if q:
+        products = similar_products(q, limit=20)
+    else:
+        products = db.session.execute(db.select(Product).order_by(Product.name)).scalars().all()
+    return render_template("admin/item_new.html", products=products, q=q)
+
+
 @bp.post("/products/<int:product_id>/copies")
 def product_add_copies(product_id: int):
+    """Add copies of a product. Sent from the product page, or from the Add items
+    page (with back=items), which it then returns to."""
     product = db.get_or_404(Product, product_id)
+    from_items = request.form.get("back") == "items"
     form = AddCopiesForm()
     if form.validate_on_submit():
         added = add_copies(product, form.copies.data)
         db.session.commit()
         flash(f"Added {', '.join(item.display_name for item in added)}.", "success")
+        if from_items:
+            return redirect(url_for(".item_list"))
     else:
         flash("Enter a number of copies from 1 to 100.", "error")
+        if from_items:
+            return redirect(url_for(".item_new"))
     return redirect(url_for(".product_edit", product_id=product.id))
 
 

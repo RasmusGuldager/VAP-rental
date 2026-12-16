@@ -94,6 +94,29 @@ def test_add_copies_continues_numbering_including_trash(client, db, admin):
     assert len(first.product.items) == 4
 
 
+def test_add_items_page_finds_products_and_adds_copies(client, db, admin):
+    add_item(db, "Basler ace")
+    add_item(db, "Tripod")
+    page = client.get("/admin/items").get_data(as_text=True)
+    assert 'href="/admin/items/new"' in page
+
+    page = client.get("/admin/items/new").get_data(as_text=True)
+    assert "Basler ace" in page and "Tripod" in page
+    assert "/admin/products/new" in page
+    page = client.get("/admin/items/new?q=balser").get_data(as_text=True)
+    assert "Basler ace" in page and "Tripod" not in page
+
+    basler = product(db, "Basler ace")
+    response = client.post(f"/admin/products/{basler.id}/copies",
+                           data={"copies": 2, "back": "items"})
+    assert response.headers["Location"] == "/admin/items"
+    assert [i.number for i in basler.items] == [1, 2, 3]
+    response = client.post(f"/admin/products/{basler.id}/copies",
+                           data={"copies": 0, "back": "items"})
+    assert response.headers["Location"] == "/admin/items/new"
+    assert len(basler.items) == 3
+
+
 def test_product_names_are_unique_ignoring_case(client, db, admin):
     product(db, "Basler ace")
     page = client.post("/admin/products/new", data={"name": "basler ACE", "copies": 1})
@@ -473,7 +496,7 @@ def test_admin_pages_render(client, db, admin):
     item.product.category = category
     db.session.commit()
     field = category.fields[0]
-    for url in ["/admin/", "/admin/items", f"/admin/items/{item.id}/edit",
+    for url in ["/admin/", "/admin/items", "/admin/items/new", f"/admin/items/{item.id}/edit",
                 "/admin/products", "/admin/products/new",
                 f"/admin/products/{item.product_id}/edit", "/admin/categories",
                 f"/admin/categories/{category.id}/edit",
